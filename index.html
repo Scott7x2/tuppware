@@ -112,6 +112,7 @@ dialog h2{margin:0 0 4px;font-size:22px}
       <button type="button" id="btn-camera">📷 Tirar foto</button>
       <button type="button" id="btn-galeria">🖼️ Galeria</button>
     </div>
+    <button type="button" id="btn-buscar-foto" style="width:100%;margin-top:8px">🔎 Buscar foto pelo nome</button>
     <input id="arq-camera" type="file" accept="image/*" capture="environment" hidden>
     <input id="arq-galeria" type="file" accept="image/*" multiple hidden>
     <div id="miniaturas" class="miniaturas"></div>
@@ -364,6 +365,11 @@ if(TOKEN){
     itens=data.filter(p=>Number(p.preco)>0);desenharCatalogo();
   });
 }
+$('#btn-buscar-foto').addEventListener('click',()=>{
+  const nome=$('#nome').value.trim();
+  if(!nome||/^Produto \d+$/.test(nome)){aviso('Escreva primeiro o nome do produto.',true);$('#nome').focus();return}
+  window.open('https://www.google.com/search?tbm=isch&q='+encodeURIComponent('Tupperware '+nome),'_blank','noopener');
+});
 </script>
 </body>
 </html>
