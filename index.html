@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#e2563b">
+<title>Meu Estoque</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>%F0%9F%93%A6</text></svg>">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#fff7f2;color:#2b2320}
+[hidden]{display:none!important}
+.wrap{max-width:720px;margin:0 auto;padding:16px}
+button{font:inherit;font-weight:600;padding:12px 16px;border-radius:12px;border:2px solid #eddcd3;background:#fff;color:#2b2320;cursor:pointer}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.primario{background:#e2563b;border-color:#e2563b;color:#fff}
+.perigo{color:#b3261e}
+.link{border:0;background:none;color:#7a6a63;padding:8px}
+input{font:inherit;width:100%;padding:12px;border:2px solid #eddcd3;border-radius:12px;background:#fff}
+input:focus{outline:3px solid #f6b9ab;border-color:#e2563b}
+label{display:block;font-weight:600;margin:14px 0 6px}
+header{display:flex;justify-content:space-between;align-items:center}
+h1{font-size:24px;margin:8px 0}
+.total{background:#e2563b;color:#fff;border-radius:18px;padding:18px;margin:10px 0 14px}
+.total small{display:block;opacity:.9}
+.total strong{display:block;font-size:34px;line-height:1.2}
+.barra{display:flex;gap:10px;margin-bottom:14px}
+.barra input{flex:1}
+.cartao{display:flex;gap:14px;background:#fff;border:2px solid #eddcd3;border-radius:16px;padding:12px;margin-bottom:12px}
+.cartao.esgotado{opacity:.6}
+.foto{flex:0 0 104px;height:104px;border-radius:12px;overflow:hidden;background:#f6ebe5;display:flex;align-items:center;justify-content:center;font-size:40px}
+.foto img{width:100%;height:100%;object-fit:contain;cursor:pointer}.foto{cursor:pointer}.previa{background-size:contain!important;background-repeat:no-repeat}.miniaturas{display:flex;gap:8px;overflow:auto;margin:8px 0}.miniaturas img{width:58px;height:58px;object-fit:contain;background:#f6ebe5;border-radius:8px;cursor:pointer}#dlg-foto{width:min(94vw,820px);max-width:820px}.foto-ampliada{width:100%;max-height:72vh;object-fit:contain;display:block;margin:auto}.navegacao-foto{display:flex;justify-content:space-between;align-items:center;margin-top:10px}
+.info{flex:1;min-width:0}
+.info h3{margin:0 0 2px;font-size:18px;overflow-wrap:anywhere}
+.info p{margin:0;color:#7a6a63;font-size:15px}
+.info .qtd{color:#2b2320;font-weight:700}
+.info .sub{color:#2e8b57;font-weight:700}
+.acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.acoes button{padding:8px 12px;font-size:15px}
+.vazio{text-align:center;color:#7a6a63;padding:40px 10px}
+dialog{border:0;border-radius:20px;padding:20px;width:min(92vw,440px);box-shadow:0 20px 60px #0005}
+dialog::backdrop{background:#0006}
+dialog h2{margin:0 0 4px;font-size:22px}
+.linha{display:flex;gap:10px}
+.linha>div{flex:1}
+.rodape{display:flex;gap:10px;margin-top:20px}
+.rodape button{flex:1}
+.previa{width:100%;height:170px;border-radius:12px;background:#f6ebe5 center/cover no-repeat;margin-bottom:8px;display:flex;align-items:center;justify-content:center;color:#7a6a63}
+.msg{color:#b3261e;min-height:1.4em;margin:10px 0 0}
+#aviso{position:fixed;left:50%;bottom:20px;transform:translate(-50%,40px);background:#2b2320;color:#fff;padding:12px 18px;border-radius:12px;opacity:0;transition:.25s;pointer-events:none;max-width:90vw;z-index:9}
+#aviso.ativo{opacity:1;transform:translate(-50%,0)}
+#aviso.erro{background:#b3261e}
+.stepper{display:flex;gap:10px;align-items:center}
+.stepper input{text-align:center;font-size:26px;font-weight:700}
+.stepper button{font-size:26px;width:60px;padding:6px}
+.ferramentas{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.ferramentas button{flex:1}#leitor{width:100%;min-height:220px;margin:10px 0}
+</style>
+</head>
+<body>
+
+<div id="tela-login" class="wrap" hidden>
+  <h1 style="text-align:center;font-size:30px;margin-top:40px">📦 Meu Estoque</h1>
+  <p style="text-align:center;color:#7a6a63">Entre para ver e controlar seus produtos.</p>
+  <form id="form-login">
+    <label for="email">E-mail</label>
+    <input id="email" type="email" autocomplete="email" required>
+    <label for="senha">Senha</label>
+    <input id="senha" type="password" autocomplete="current-password" minlength="6" required>
+    <p id="msg-login" class="msg"></p>
+    <div class="rodape">
+      <button class="primario" type="submit">Entrar</button>
+      <button type="button" id="btn-criar">Criar conta</button>
+    </div>
+  </form>
+</div>
+
+<div id="tela-app" class="wrap" hidden>
+  <header><h1>📦 Meu Estoque</h1><button class="link" id="btn-sair">Sair</button></header>
+  <section class="total">
+    <small>Valor total do estoque</small>
+    <strong id="total">R$ 0,00</strong>
+    <span id="resumo"></span>
+  </section>
+  <div class="ferramentas">
+    <button type="button" class="primario" id="btn-scan">📷 Escanear</button>
+    <button type="button" id="btn-olho"></button>
+    <button type="button" id="btn-link">🔗 Copiar link do catálogo</button>
+  </div>
+  <div class="barra">
+    <input id="busca" type="search" placeholder="Buscar produto...">
+    <button class="primario" id="btn-novo">+ Novo produto</button>
+  </div>
+  <main id="lista"></main>
+</div>
+
+<div id="tela-catalogo" class="wrap" hidden>
+  <h1>📦 Catálogo</h1>
+  <input id="busca-cat" type="search" placeholder="Buscar produto..." aria-label="Buscar produto">
+  <main id="lista-cat" style="margin-top:14px"></main>
+</div>
+
+<dialog id="dlg-scan"><h2>Escanear código</h2><p>Aponte a câmera para o código de barras.</p><div id="leitor"></div><p id="scan-status" role="status">Cada leitura soma 1 unidade.</p>
+<div class="ferramentas"><button type="button" id="btn-luz" hidden>🔦 Luz</button><button type="button" id="btn-digitar">⌨️ Digitar código</button></div><button type="button" id="fecha-scan">Concluir</button></dialog>
+
+<dialog id="dlg-produto">
+  <form id="form-produto">
+    <h2 id="tit-produto">Novo produto</h2>
+    <label>Foto</label>
+    <div id="previa" class="previa">Sem foto</div>
+    <div class="linha">
+      <button type="button" id="btn-camera">📷 Tirar foto</button>
+      <button type="button" id="btn-galeria">🖼️ Galeria</button>
+    </div>
+    <input id="arq-camera" type="file" accept="image/*" capture="environment" hidden>
+    <input id="arq-galeria" type="file" accept="image/*" multiple hidden>
+    <div id="miniaturas" class="miniaturas"></div>
+    <label for="codigo">Código de barras</label>
+    <input id="codigo" maxlength="64" placeholder="Opcional">
+    <label for="nome">Nome do produto</label>
+    <input id="nome" maxlength="120" required placeholder="Ex.: Pote Redondo 500ml">
+    <div class="linha">
+      <div><label for="qtd">Quantidade</label><input id="qtd" type="number" inputmode="numeric" min="0" step="1" required></div>
+      <div><label for="preco">Preço (R$)</label><input id="preco" inputmode="decimal" required placeholder="0,00"></div>
+    </div>
+    <div class="rodape">
+      <button type="button" id="cancela-produto">Cancelar</button>
+      <button class="primario" type="submit" id="salva-produto">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlg-foto"><button type="button" id="fecha-foto" class="link">Fechar</button><img id="foto-ampliada" class="foto-ampliada" alt="Foto do produto"><div class="navegacao-foto"><button type="button" id="foto-anterior">‹ Anterior</button><span id="foto-contagem"></span><button type="button" id="foto-proxima">Próxima ›</button></div></dialog>
+
+<dialog id="dlg-baixa">
+  <h2>Dar baixa</h2>
+  <p id="baixa-nome" style="margin:0;color:#7a6a63"></p>
+  <label for="baixa-qtd">Quantas unidades vendeu?</label>
+  <div class="stepper">
+    <button type="button" id="baixa-menos">−</button>
+    <input id="baixa-qtd" type="number" inputmode="numeric" min="1" value="1">
+    <button type="button" id="baixa-mais">+</button>
+  </div>
+  <p id="baixa-info" style="color:#7a6a63"></p>
+  <div class="rodape">
+    <button type="button" id="cancela-baixa">Cancelar</button>
+    <button class="primario" type="button" id="confirma-baixa">Confirmar venda</button>
+  </div>
+</dialog>
+
+<div id="aviso" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+const SB_URL='https://nqsvdpxmucpbrbbatpmx.supabase.co',SB_KEY='sb_publishable_t-tgRpv39xx76XMVuMA19w_uiZA1sR0';
+const TOKEN=new URLSearchParams(location.search).get('catalogo');
+const db=supabase.createClient(SB_URL,SB_KEY,TOKEN?{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}}:{});
+const $=s=>document.querySelector(s);
+let oculto=false;try{oculto=localStorage.getItem('oculto')==='1'}catch{}
+const valor=n=>oculto?'R$ ••••':brl(n);
+const brl=n=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(n);
+let usuario=null,produtos=[],editando=null,fotosNovas=[],baixando=null,fotosVisualizacao=[],indiceFoto=0;
+
+function h(tag,props,...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(props||{})){if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v)}for(const k of kids.flat()){if(k!=null)e.append(k.nodeType?k:document.createTextNode(String(k)))}return e}
+function aviso(m,erro){const a=$('#aviso');a.textContent=m;a.className='ativo'+(erro?' erro':'');clearTimeout(aviso.t);aviso.t=setTimeout(()=>{a.className=''},3500)}
+function msgLogin(m){$('#msg-login').textContent=m}
+function traduz(m){if(m.includes('Invalid login'))return 'E-mail ou senha incorretos.';if(m.includes('not confirmed'))return 'Confirme seu e-mail pelo link que enviamos.';if(m.includes('already registered'))return 'Este e-mail já tem conta. Toque em Entrar.';if(m.includes('rate limit'))return 'Muitas tentativas. Espere um pouco e tente de novo.';return 'Erro: '+m}
+
+function mostrar(s){usuario=s&&s.user?s.user:null;$('#tela-login').hidden=!!usuario;$('#tela-app').hidden=!usuario;if(usuario)carregar();else{produtos=[]}}
+if(!TOKEN)db.auth.onAuthStateChange((ev,s)=>{if(ev==='TOKEN_REFRESHED'||ev==='USER_UPDATED')return;setTimeout(()=>mostrar(s),0)});
+
+async function entrar(criar){
+  const email=$('#email').value.trim(),password=$('#senha').value;
+  if(!email||password.length<6){msgLogin('Digite seu e-mail e uma senha com pelo menos 6 caracteres.');return}
+  msgLogin('Aguarde...');
+  const r=criar?await db.auth.signUp({email,password}):await db.auth.signInWithPassword({email,password});
+  if(r.error){msgLogin(traduz(r.error.message));return}
+  if(criar&&!r.data.session){msgLogin('Conta criada! Abra o seu e-mail, clique no link de confirmação e volte aqui para entrar.');return}
+  msgLogin('');
+}
+$('#form-login').addEventListener('submit',e=>{e.preventDefault();entrar(false)});
+$('#btn-criar').addEventListener('click',()=>entrar(true));
+$('#btn-sair').addEventListener('click',()=>db.auth.signOut());
+
+async function carregar(){
+  const{data,error}=await db.from('produtos').select('*').order('nome');
+  if(error){aviso('Não consegui carregar os produtos.',true);return}
+  produtos=data;desenhar();
+}
+
+function cartao(p){
+  const imagens=listaFotos(p.foto_url);
+  const foto=imagens.length?h('img',{src:imagens[0],alt:p.nome,loading:'lazy'}):h('div',{},'📦');
+  const bt=h('button',{class:'primario',onclick:()=>abrirBaixa(p)},'Dar baixa');
+  if(p.quantidade===0)bt.setAttribute('disabled','');
+  return h('article',{class:'cartao'+(p.quantidade===0?' esgotado':'')},
+    h('div',{class:'foto',onclick:()=>imagens.length&&abrirFotos(imagens,p.nome),title:imagens.length?'Ver fotos do produto':'Sem foto'},foto),
+    h('div',{class:'info'},
+      h('h3',{},p.nome),
+      h('p',{},valor(Number(p.preco))+' cada'),
+      h('p',{class:'qtd'},p.quantidade===0?'Esgotado':p.quantidade+(p.quantidade===1?' unidade':' unidades')),
+      h('p',{class:'sub'},'Total: '+valor(Number(p.preco)*p.quantidade)),
+      h('div',{class:'acoes'},bt,
+        h('button',{onclick:()=>abrirProduto(p)},'Editar'),
+        h('button',{class:'perigo',onclick:()=>excluir(p)},'Excluir'))));
+}
+
+function desenhar(){
+  const q=$('#busca').value.trim().toLowerCase();
+  let total=0,pecas=0;
+  for(const p of produtos){total+=p.quantidade*Number(p.preco);pecas+=p.quantidade}
+  $('#total').textContent=valor(total);
+  $('#btn-olho').textContent=oculto?'👁️ Mostrar valores':'🙈 Ocultar valores';
+  $('#resumo').textContent=produtos.length+(produtos.length===1?' produto · ':' produtos · ')+pecas+(pecas===1?' peça':' peças');
+  const lista=$('#lista');lista.replaceChildren();
+  const vis=produtos.filter(p=>p.nome.toLowerCase().includes(q)||(p.codigo||'').includes(q));
+  if(!vis.length){lista.append(h('p',{class:'vazio'},produtos.length?'Nenhum produto encontrado.':'Nenhum produto ainda. Toque em “+ Novo produto” para começar.'));return}
+  vis.forEach(p=>lista.append(cartao(p)));
+}
+$('#busca').addEventListener('input',desenhar);
+
+function listaFotos(valor){if(!valor)return[];try{const v=JSON.parse(valor);if(Array.isArray(v))return v.filter(x=>typeof x==='string')}catch{}return[valor]}
+function abrirFotos(fotos,nome){fotosVisualizacao=fotos;indiceFoto=0;$('#dlg-foto').showModal();atualizaFoto(nome)}
+function atualizaFoto(nome){$('#foto-ampliada').src=fotosVisualizacao[indiceFoto];$('#foto-ampliada').alt='Foto de '+nome;$('#foto-contagem').textContent=(indiceFoto+1)+' / '+fotosVisualizacao.length;$('#foto-anterior').disabled=fotosVisualizacao.length<2;$('#foto-proxima').disabled=fotosVisualizacao.length<2}
+function previa(url){const e=$('#previa');e.style.backgroundImage=url?`url('${url}')`:'';e.textContent=url?'':'Sem foto'}
+function abrirProduto(p){
+  editando=p||null;fotosNovas=[];
+  $('#tit-produto').textContent=p?'Editar produto':'Novo produto';
+  $('#nome').value=p?p.nome:'';
+  $('#codigo').value=p&&p.codigo||'';
+  $('#qtd').value=p?p.quantidade:'';
+  $('#preco').value=p?Number(p.preco).toFixed(2).replace('.',','):'';
+  $('#arq-camera').value='';$('#arq-galeria').value='';
+  const imagens=listaFotos(p&&p.foto_url);previa(imagens[0]||null);desenharMiniaturas(imagens);
+  $('#dlg-produto').showModal();
+}
+$('#btn-novo').addEventListener('click',()=>abrirProduto(null));
+$('#cancela-produto').addEventListener('click',()=>$('#dlg-produto').close());
+$('#btn-camera').addEventListener('click',()=>$('#arq-camera').click());
+$('#btn-galeria').addEventListener('click',()=>$('#arq-galeria').click());
+for(const id of ['#arq-camera','#arq-galeria'])$(id).addEventListener('change',e=>{const arquivos=[...e.target.files];if(arquivos.length){fotosNovas.push(...arquivos);desenharMiniaturas(listaFotos(editando&&editando.foto_url),fotosNovas);previa(URL.createObjectURL(arquivos[0]))}e.target.value=''});
+function desenharMiniaturas(imagens=[],novas=[]){const box=$('#miniaturas');box.replaceChildren();imagens.forEach((url,i)=>box.append(h('img',{src:url,alt:'Foto '+(i+1),title:'Toque para ampliar',onclick:()=>abrirFotos(imagens,editando?editando.nome:'Produto')})));novas.forEach((arq,i)=>box.append(h('img',{src:URL.createObjectURL(arq),alt:'Nova foto '+(i+1)})))}
+$('#fecha-foto').addEventListener('click',()=>$('#dlg-foto').close());$('#foto-anterior').addEventListener('click',()=>{indiceFoto=(indiceFoto+fotosVisualizacao.length-1)%fotosVisualizacao.length;atualizaFoto('produto')});$('#foto-proxima').addEventListener('click',()=>{indiceFoto=(indiceFoto+1)%fotosVisualizacao.length;atualizaFoto('produto')});
+
+function reduzir(file,max=900){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const r=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(new Error('Não consegui preparar a foto')),'image/jpeg',0.8)};img.onerror=()=>rej(new Error('Não consegui ler a foto'));img.src=u})}
+function caminhoFoto(url){const i=url.indexOf('/fotos/');return i<0?null:url.slice(i+7)}
+
+$('#form-produto').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const nome=$('#nome').value.trim(),quantidade=parseInt($('#qtd').value,10);
+  let t=$('#preco').value.trim();
+  t=t.includes(',')?t.split('.').join('').replace(',','.'):t;
+  const preco=Number(t);
+  if(!nome||!(quantidade>=0)||t===''||!Number.isFinite(preco)||preco<0){aviso('Confira o nome, a quantidade e o preço.',true);return}
+  const btn=$('#salva-produto');btn.disabled=true;btn.textContent='Salvando...';
+  try{
+    let fotos=editando?listaFotos(editando.foto_url):[];
+    for(const foto of fotosNovas){const blob=await reduzir(foto);const caminho=usuario.id+'/'+crypto.randomUUID()+'.jpg';const up=await db.storage.from('fotos').upload(caminho,blob,{contentType:'image/jpeg'});if(up.error)throw up.error;fotos.push(db.storage.from('fotos').getPublicUrl(caminho).data.publicUrl)}
+    const foto_url=fotos.length===1?fotos[0]:fotos.length?JSON.stringify(fotos):null;
+    const codigo=$('#codigo').value.trim()||null;
+    const dados={codigo,nome,quantidade,preco:Math.round(preco*100)/100,foto_url};
+    const r=editando?await db.from('produtos').update(dados).eq('id',editando.id):await db.from('produtos').insert(dados);
+    if(r.error)throw r.error;
+    $('#dlg-produto').close();aviso('Produto salvo!');await carregar();
+  }catch(err){aviso('Não consegui salvar: '+(err.message||err),true)}
+  finally{btn.disabled=false;btn.textContent='Salvar'}
+});
+
+async function excluir(p){
+  if(!confirm(`Excluir ${p.nome} do estoque?`))return;
+  const{error}=await db.from('produtos').delete().eq('id',p.id);
+  if(error){aviso('Não consegui excluir.',true);return}
+  const cs=listaFotos(p.foto_url).map(caminhoFoto).filter(Boolean);if(cs.length)await db.storage.from('fotos').remove(cs);
+  aviso('Produto excluído.');carregar();
+}
+
+function abrirBaixa(p){baixando=p;$('#baixa-nome').textContent=p.nome;$('#baixa-qtd').value=1;$('#baixa-qtd').max=p.quantidade;$('#baixa-info').textContent='Em estoque: '+p.quantidade;$('#dlg-baixa').showModal()}
+function ajusta(d){const i=$('#baixa-qtd');i.value=Math.min(baixando.quantidade,Math.max(1,(parseInt(i.value,10)||1)+d))}
+$('#baixa-menos').addEventListener('click',()=>ajusta(-1));
+$('#baixa-mais').addEventListener('click',()=>ajusta(1));
+$('#cancela-baixa').addEventListener('click',()=>$('#dlg-baixa').close());
+$('#confirma-baixa').addEventListener('click',async()=>{
+  const n=parseInt($('#baixa-qtd').value,10);
+  if(!(n>=1)||n>baixando.quantidade){aviso('Digite de 1 até '+baixando.quantidade+'.',true);return}
+  const b=$('#confirma-baixa');b.disabled=true;
+  const{error}=await db.from('produtos').update({quantidade:baixando.quantidade-n}).eq('id',baixando.id);
+  b.disabled=false;
+  if(error){aviso('Não consegui dar baixa.',true);return}
+  $('#dlg-baixa').close();
+  aviso(n+(n===1?' unidade vendida':' unidades vendidas')+' · '+baixando.nome);carregar();
+});
+$('#btn-olho').addEventListener('click',()=>{oculto=!oculto;try{localStorage.setItem('oculto',oculto?'1':'0')}catch{}desenhar()});
+
+let leitor=null,iniciando=null,luz=false,ultimo='',visto=0,fila=Promise.resolve();
+$('#btn-scan').addEventListener('click',async()=>{
+  if(!window.Html5Qrcode){aviso('O leitor não carregou. Verifique a internet.',true);return}
+  $('#dlg-scan').showModal();$('#btn-luz').hidden=true;ultimo='';luz=false;
+  $('#scan-status').textContent='Cada leitura soma 1 unidade.';
+  const F=Html5QrcodeSupportedFormats;
+  const atual=leitor=new Html5Qrcode('leitor',{formatsToSupport:[F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.CODE_128,F.CODE_39,F.ITF,F.QR_CODE],experimentalFeatures:{useBarCodeDetectorIfSupported:true},verbose:false});
+  try{
+    iniciando=atual.start({facingMode:'environment'},{fps:15,
+      qrbox:(w,a)=>({width:Math.floor(w*.92),height:Math.floor(a*.5)}),
+      videoConstraints:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080},advanced:[{focusMode:'continuous'}]}
+    },texto=>{
+      const c=texto.trim(),agora=Date.now(),repetido=c===ultimo&&agora-visto<2500;
+      ultimo=c;visto=agora;
+      if(!repetido)fila=fila.then(()=>usarCodigo(c)).catch(()=>aviso('Erro ao registrar. Tente de novo.',true));
+    });
+    await iniciando;
+    try{$('#btn-luz').hidden=!atual.getRunningTrackCameraCapabilities().torchFeature().isSupported()}catch{}
+  }catch{aviso('Não consegui abrir a câmera. Libere a permissão no navegador.',true);pararScan()}
+});
+$('#btn-luz').addEventListener('click',async()=>{try{await leitor.getRunningTrackCameraCapabilities().torchFeature().apply(!luz);luz=!luz}catch{aviso('Não consegui ligar a luz.',true)}});
+$('#btn-digitar').addEventListener('click',async()=>{const c=(prompt('Digite os números do código de barras:')||'').trim();if(c){await pararScan();await usarCodigo(c)}});
+async function pararScan(){
+  const l=leitor;leitor=null;$('#dlg-scan').close();
+  if(!l)return;
+  try{await iniciando;await l.stop();l.clear()}catch{}
+}
+$('#fecha-scan').addEventListener('click',pararScan);
+$('#dlg-scan').addEventListener('cancel',e=>{e.preventDefault();pararScan()});
+
+async function usarCodigo(codigo){
+  const busca=await db.from('produtos').select('id,nome,quantidade').eq('codigo',codigo).limit(1);
+  if(busca.error)throw busca.error;
+  const p=busca.data[0];
+  const qtd=p?p.quantidade+1:1,nome=p?p.nome:'Produto '+codigo;
+  const r=p?await db.from('produtos').update({quantidade:qtd}).eq('id',p.id):await db.from('produtos').insert({codigo,nome,quantidade:1,preco:0});
+  if(r.error)throw r.error;
+  const msg='✅ '+nome+' · estoque: '+qtd;
+  $('#scan-status').textContent=msg;aviso(msg);
+  if(navigator.vibrate)navigator.vibrate(120);
+  await carregar();
+}
+
+$('#btn-link').addEventListener('click',async()=>{
+  let r=await db.from('catalogos').select('token').maybeSingle();
+  if(!r.error&&!r.data)r=await db.from('catalogos').insert({}).select('token').single();
+  if(r.error){aviso('Não consegui criar o link.',true);return}
+  const link=location.origin+location.pathname+'?catalogo='+r.data.token;
+  try{await navigator.clipboard.writeText(link);aviso('Link copiado! Cole no WhatsApp do cliente.')}
+  catch{prompt('Copie o link:',link)}
+});
+
+let itens=[];
+function desenharCatalogo(){
+  const q=$('#busca-cat').value.trim().toLowerCase(),box=$('#lista-cat');
+  const vis=itens.filter(p=>p.nome.toLowerCase().includes(q));
+  box.replaceChildren(...vis.map(p=>{
+    const f=listaFotos(p.foto_url);
+    return h('article',{class:'cartao'},
+      h('div',{class:'foto',onclick:()=>f.length&&abrirFotos(f,p.nome)},f.length?h('img',{src:f[0],alt:p.nome,loading:'lazy'}):'📦'),
+      h('div',{class:'info'},h('h3',{},p.nome),h('p',{class:'sub'},brl(Number(p.preco))),h('p',{},'Disponível: '+p.quantidade)));
+  }));
+  if(!vis.length)box.append(h('p',{class:'vazio'},'Nenhum produto disponível.'));
+}
+if(TOKEN){
+  $('#tela-catalogo').hidden=false;
+  $('#busca-cat').addEventListener('input',desenharCatalogo);
+  db.rpc('ver_catalogo',{p_token:TOKEN}).then(({data,error})=>{
+    if(error){$('#lista-cat').textContent='Não consegui abrir o catálogo. Confira o link.';return}
+    itens=data.filter(p=>Number(p.preco)>0);desenharCatalogo();
+  });
+}
+</script>
+</body>
+</html>
