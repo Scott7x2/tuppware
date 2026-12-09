@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#e2563b">
 <title>Meu Estoque</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>%F0%9F%93%A6</text></svg>">
 <style>
 *{box-sizing:border-box}
@@ -55,6 +57,12 @@ dialog h2{margin:0 0 4px;font-size:22px}
 .stepper input{text-align:center;font-size:26px;font-weight:700}
 .stepper button{font-size:26px;width:60px;padding:6px}
 .ferramentas{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.ferramentas button{flex:1}#leitor{width:100%;min-height:220px;margin:10px 0}
+select{font:inherit;width:100%;padding:12px;border:2px solid #eddcd3;border-radius:12px;background:#fff;color:inherit}
+#lista.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:10px}
+.grade .cartao{flex-direction:column;margin:0}.grade .foto{flex:none;width:100%;height:150px}.grade .vazio{grid-column:1/-1}
+.escuro{color-scheme:dark}.escuro body{background:#1b1715;color:#f3ebe7}
+.escuro :is(button:not(.primario,.link),input,select,dialog,.cartao){background:#2a2421;color:#f3ebe7;border-color:#473c37}
+.escuro :is(.info p,.info .qtd,.link){color:#d8cac3}
 </style>
 </head>
 <body>
@@ -76,7 +84,7 @@ dialog h2{margin:0 0 4px;font-size:22px}
 </div>
 
 <div id="tela-app" class="wrap" hidden>
-  <header><h1>📦 Meu Estoque</h1><button class="link" id="btn-sair">Sair</button></header>
+  <header><h1 id="titulo">📦 Meu Estoque</h1><button class="link" id="btn-sair">Sair</button></header>
   <section class="total">
     <small>Valor total do estoque</small>
     <strong id="total">R$ 0,00</strong>
@@ -87,6 +95,13 @@ dialog h2{margin:0 0 4px;font-size:22px}
     <button type="button" id="btn-olho"></button>
     <button type="button" id="btn-link">🔗 Copiar link do catálogo</button>
   </div>
+  <div class="ferramentas">
+    <button type="button" id="btn-visao"></button>
+    <button type="button" id="btn-tema">🌓 Claro/escuro</button>
+    <button type="button" id="btn-nome">✏️ Nome</button>
+    <label style="margin:0;align-self:center">Cor <input type="color" id="cor" value="#e2563b" style="width:52px;height:46px;padding:4px;vertical-align:middle"></label>
+  </div>
+  <select id="filtro" aria-label="Categoria" style="margin-bottom:10px"></select>
   <div class="barra">
     <input id="busca" type="search" placeholder="Buscar produto...">
     <button class="primario" id="btn-novo">+ Novo produto</button>
@@ -118,6 +133,11 @@ dialog h2{margin:0 0 4px;font-size:22px}
     <div id="miniaturas" class="miniaturas"></div>
     <label for="codigo">Código de barras</label>
     <input id="codigo" maxlength="64" placeholder="Opcional">
+    <label for="categoria">Categoria</label>
+    <input id="categoria" list="categorias" maxlength="40" placeholder="Ex.: Potes">
+    <datalist id="categorias"><option value="Potes"><option value="Garrafas"><option value="Cozinha"><option value="Infantil"></datalist>
+    <label for="local">Onde está guardado</label>
+    <input id="local" maxlength="60" placeholder="Ex.: Caixa 2">
     <label for="nome">Nome do produto</label>
     <input id="nome" maxlength="120" required placeholder="Ex.: Pote Redondo 500ml">
     <div class="linha">
@@ -199,6 +219,7 @@ function cartao(p){
     h('div',{class:'foto',onclick:()=>imagens.length&&abrirFotos(imagens,p.nome),title:imagens.length?'Ver fotos do produto':'Sem foto'},foto),
     h('div',{class:'info'},
       h('h3',{},p.nome),
+      p.categoria||p.local?h('p',{},[p.categoria,p.local&&'📍 '+p.local].filter(Boolean).join(' · ')):null,
       h('p',{},valor(Number(p.preco))+' cada'),
       h('p',{class:'qtd'},p.quantidade===0?'Esgotado':p.quantidade+(p.quantidade===1?' unidade':' unidades')),
       h('p',{class:'sub'},'Total: '+valor(Number(p.preco)*p.quantidade)),
@@ -215,7 +236,10 @@ function desenhar(){
   $('#btn-olho').textContent=oculto?'👁️ Mostrar valores':'🙈 Ocultar valores';
   $('#resumo').textContent=produtos.length+(produtos.length===1?' produto · ':' produtos · ')+pecas+(pecas===1?' peça':' peças');
   const lista=$('#lista');lista.replaceChildren();
-  const vis=produtos.filter(p=>p.nome.toLowerCase().includes(q)||(p.codigo||'').includes(q));
+  const sel=$('#filtro'),escolhida=sel.value;
+  sel.replaceChildren(new Option('Todas as categorias',''),...[...new Set(produtos.map(p=>p.categoria).filter(Boolean))].sort().map(c=>new Option(c,c)));
+  sel.value=escolhida;if(sel.selectedIndex<0)sel.value='';
+  const vis=produtos.filter(p=>(!sel.value||p.categoria===sel.value)&&[p.nome,p.codigo,p.local].join(' ').toLowerCase().includes(q));
   if(!vis.length){lista.append(h('p',{class:'vazio'},produtos.length?'Nenhum produto encontrado.':'Nenhum produto ainda. Toque em “+ Novo produto” para começar.'));return}
   vis.forEach(p=>lista.append(cartao(p)));
 }
@@ -230,6 +254,7 @@ function abrirProduto(p){
   $('#tit-produto').textContent=p?'Editar produto':'Novo produto';
   $('#nome').value=p?p.nome:'';
   $('#codigo').value=p&&p.codigo||'';
+  $('#categoria').value=p&&p.categoria||'';$('#local').value=p&&p.local||'';
   $('#qtd').value=p?p.quantidade:'';
   $('#preco').value=p?Number(p.preco).toFixed(2).replace('.',','):'';
   $('#arq-camera').value='';$('#arq-galeria').value='';
@@ -260,7 +285,7 @@ $('#form-produto').addEventListener('submit',async e=>{
     for(const foto of fotosNovas){const blob=await reduzir(foto);const caminho=usuario.id+'/'+crypto.randomUUID()+'.jpg';const up=await db.storage.from('fotos').upload(caminho,blob,{contentType:'image/jpeg'});if(up.error)throw up.error;fotos.push(db.storage.from('fotos').getPublicUrl(caminho).data.publicUrl)}
     const foto_url=fotos.length===1?fotos[0]:fotos.length?JSON.stringify(fotos):null;
     const codigo=$('#codigo').value.trim()||null;
-    const dados={codigo,nome,quantidade,preco:Math.round(preco*100)/100,foto_url};
+    const dados={categoria:$('#categoria').value.trim()||null,local:$('#local').value.trim()||null,codigo,nome,quantidade,preco:Math.round(preco*100)/100,foto_url};
     const r=editando?await db.from('produtos').update(dados).eq('id',editando.id):await db.from('produtos').insert(dados);
     if(r.error)throw r.error;
     $('#dlg-produto').close();aviso('Produto salvo!');await carregar();
@@ -370,6 +395,24 @@ $('#btn-buscar-foto').addEventListener('click',()=>{
   if(!nome||/^Produto \d+$/.test(nome)){aviso('Escreva primeiro o nome do produto.',true);$('#nome').focus();return}
   window.open('https://www.google.com/search?tbm=isch&q='+encodeURIComponent('Tupperware '+nome),'_blank','noopener');
 });
+function ler(k,d){try{return localStorage.getItem(k)??d}catch{return d}}
+function gravar(k,v){try{localStorage.setItem(k,v)}catch{}}
+let grade=ler('grade','1')==='1',escuro=ler('escuro','0')==='1';
+function aparencia(){
+  $('#lista').classList.toggle('grade',grade);
+  $('#btn-visao').textContent=grade?'📋 Ver em lista':'🖼️ Ver em grade';
+  document.documentElement.classList.toggle('escuro',escuro);
+  const cor=ler('cor','#e2563b');$('#cor').value=cor;
+  let st=$('#estilo-cor');if(!st){st=h('style',{id:'estilo-cor'});document.head.append(st)}
+  st.textContent=`.primario,.total{background:${cor};border-color:${cor}}`;
+  $('#titulo').textContent='📦 '+ler('titulo','Meu Estoque');
+}
+$('#btn-visao').addEventListener('click',()=>{grade=!grade;gravar('grade',grade?'1':'0');aparencia()});
+$('#btn-tema').addEventListener('click',()=>{escuro=!escuro;gravar('escuro',escuro?'1':'0');aparencia()});
+$('#cor').addEventListener('input',e=>{gravar('cor',e.target.value);aparencia()});
+$('#btn-nome').addEventListener('click',()=>{const n=(prompt('Nome do seu estoque:',ler('titulo','Meu Estoque'))||'').trim();if(n){gravar('titulo',n);aparencia()}});
+$('#filtro').addEventListener('change',desenhar);
+aparencia();
 </script>
 </body>
 </html>
