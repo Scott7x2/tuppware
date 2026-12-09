@@ -101,6 +101,7 @@ select{font:inherit;width:100%;padding:12px;border:2px solid #eddcd3;border-radi
     <button type="button" id="btn-nome">✏️ Nome</button>
     <label style="margin:0;align-self:center">Cor <input type="color" id="cor" value="#e2563b" style="width:52px;height:46px;padding:4px;vertical-align:middle"></label>
   </div>
+  <select id="ordem" aria-label="Ordem" style="margin-bottom:10px"><option value="tamanho">Tamanho: menor para maior</option><option value="nome">Nome: A a Z</option></select>
   <select id="filtro" aria-label="Categoria" style="margin-bottom:10px"></select>
   <div class="barra">
     <input id="busca" type="search" placeholder="Buscar produto...">
@@ -228,6 +229,14 @@ function cartao(p){
         h('button',{class:'perigo',onclick:()=>excluir(p)},'Excluir'))));
 }
 
+function capacidade(nome){
+  const m=nome.match(/(\d+(?:[.,]\d+)*)\s*(ml|litros?|lts?|l)(?![a-zà-ú])/i);
+  if(!m)return Infinity;
+  const ml=m[2].toLowerCase()==='ml';
+  const n=Number(ml?m[1].replace(/\.(?=\d{3})/g,'').replace(',','.'):m[1].replace(',','.'));
+  return ml?n:n*1000;
+}
+const porTamanho=(a,b)=>(capacidade(a.nome)-capacidade(b.nome))||a.nome.localeCompare(b.nome,'pt-BR');
 function desenhar(){
   const q=$('#busca').value.trim().toLowerCase();
   let total=0,pecas=0;
@@ -241,6 +250,7 @@ function desenhar(){
   sel.value=escolhida;if(sel.selectedIndex<0)sel.value='';
   const vis=produtos.filter(p=>(!sel.value||p.categoria===sel.value)&&[p.nome,p.codigo,p.local].join(' ').toLowerCase().includes(q));
   if(!vis.length){lista.append(h('p',{class:'vazio'},produtos.length?'Nenhum produto encontrado.':'Nenhum produto ainda. Toque em “+ Novo produto” para começar.'));return}
+  if($('#ordem').value==='tamanho')vis.sort(porTamanho);
   vis.forEach(p=>lista.append(cartao(p)));
 }
 $('#busca').addEventListener('input',desenhar);
@@ -373,7 +383,7 @@ $('#btn-link').addEventListener('click',async()=>{
 let itens=[];
 function desenharCatalogo(){
   const q=$('#busca-cat').value.trim().toLowerCase(),box=$('#lista-cat');
-  const vis=itens.filter(p=>p.nome.toLowerCase().includes(q));
+  const vis=itens.filter(p=>p.nome.toLowerCase().includes(q)).sort(porTamanho);
   box.replaceChildren(...vis.map(p=>{
     const f=listaFotos(p.foto_url);
     return h('article',{class:'cartao'},
@@ -412,6 +422,7 @@ $('#btn-tema').addEventListener('click',()=>{escuro=!escuro;gravar('escuro',escu
 $('#cor').addEventListener('input',e=>{gravar('cor',e.target.value);aparencia()});
 $('#btn-nome').addEventListener('click',()=>{const n=(prompt('Nome do seu estoque:',ler('titulo','Meu Estoque'))||'').trim();if(n){gravar('titulo',n);aparencia()}});
 $('#filtro').addEventListener('change',desenhar);
+$('#ordem').addEventListener('change',desenhar);
 aparencia();
 </script>
 </body>
