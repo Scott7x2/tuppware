@@ -139,8 +139,7 @@ select{font:inherit;width:100%;padding:12px;border:2px solid #eddcd3;border-radi
     <input id="categoria" list="categorias" maxlength="40" placeholder="Ex.: Potes">
     <datalist id="categorias"><option value="Potes"><option value="Garrafas"><option value="Cozinha"><option value="Infantil"></datalist>
     <label for="local">Pasta / onde está guardado</label>
-    <datalist id="pastas-lista"></datalist>
-    <input id="local" list="pastas-lista" maxlength="60" placeholder="Ex.: Caixa 2">
+    <select id="local"></select>
     <label for="nome">Nome do produto</label>
     <input id="nome" maxlength="120" required placeholder="Ex.: Pote Redondo 500ml">
     <div class="linha">
@@ -241,21 +240,42 @@ function capacidade(nome){
 const porTamanho=(a,b)=>(capacidade(a.nome)-capacidade(b.nome))||a.nome.localeCompare(b.nome,'pt-BR');
 const SEM='__sem';let pastaAtual=null;
 function pastasCriadas(){try{return JSON.parse(localStorage.getItem('pastas')||'[]')}catch{return[]}}
+const NOVA='__nova';
+function nomesPastas(){return[...new Set([...produtos.map(p=>p.local).filter(Boolean),...pastasCriadas()])].sort((a,b)=>a.localeCompare(b,'pt-BR',{numeric:true}))}
+function preencherLocal(valor){
+  const nomes=nomesPastas();if(valor&&!nomes.includes(valor))nomes.push(valor);
+  $('#local').replaceChildren(new Option('Sem pasta',''),...nomes.map(n=>new Option('📁 '+n,n)),new Option('➕ Nova pasta...',NOVA));
+  $('#local').value=valor||'';
+}
+$('#local').addEventListener('change',e=>{
+  if(e.target.value!==NOVA)return;
+  const n=(prompt('Nome da nova pasta (ex.: Caixa 5):')||'').trim().slice(0,60);
+  if(!n){e.target.value='';return}
+  const l=pastasCriadas();if(!l.includes(n)){l.push(n);try{localStorage.setItem('pastas',JSON.stringify(l))}catch{}}
+  preencherLocal(n);
+});
+async function excluirPasta(){
+  const n=pastaAtual,qtd=produtos.filter(p=>p.local===n).length;
+  if(!confirm('Excluir a pasta "'+n+'"?'+(qtd?'\n\nOs '+qtd+' produtos dela NÃO serão apagados: vão para "Sem pasta".':'')))return;
+  if(qtd){const{error}=await db.from('produtos').update({local:null}).eq('local',n);if(error){aviso('Não consegui excluir a pasta.',true);return}}
+  const l=pastasCriadas().filter(x=>x!==n);try{localStorage.setItem('pastas',JSON.stringify(l))}catch{}
+  pastaAtual=null;aviso('Pasta excluída.');await carregar();
+}
 function desenharPastas(){
-  const nomes=[...new Set([...produtos.map(p=>p.local).filter(Boolean),...pastasCriadas()])].sort((a,b)=>a.localeCompare(b,'pt-BR',{numeric:true}));
+  const nomes=nomesPastas();
   if(pastaAtual&&pastaAtual!==SEM&&!nomes.includes(pastaAtual))pastaAtual=null;
   const conta=fn=>produtos.filter(fn).length;
   const bt=(rot,val)=>h('button',{type:'button',class:pastaAtual===val?'primario':'',onclick:()=>{pastaAtual=val;desenhar()}},rot);
   $('#pastas').replaceChildren(bt('📂 Todas ('+produtos.length+')',null),
     ...nomes.map(n=>bt('📁 '+n+' ('+conta(p=>p.local===n)+')',n)),
     ...(conta(p=>!p.local)&&nomes.length?[bt('📄 Sem pasta ('+conta(p=>!p.local)+')',SEM)]:[]),
+    ...(pastaAtual&&pastaAtual!==SEM?[h('button',{type:'button',onclick:excluirPasta},'🗑️ Excluir pasta')]:[]),
     h('button',{type:'button',onclick:()=>{
       const n=(prompt('Nome da nova pasta (ex.: Caixa 5):')||'').trim().slice(0,60);
       if(!n)return;
       const l=pastasCriadas();if(!l.includes(n)){l.push(n);try{localStorage.setItem('pastas',JSON.stringify(l))}catch{}}
       pastaAtual=n;desenhar();
     }},'➕ Nova pasta'));
-  $('#pastas-lista').replaceChildren(...nomes.map(n=>new Option(n)));
 }
 function desenhar(){
   const q=$('#busca').value.trim().toLowerCase();
@@ -285,7 +305,7 @@ function abrirProduto(p){
   $('#tit-produto').textContent=p?'Editar produto':'Novo produto';
   $('#nome').value=p?p.nome:'';
   $('#codigo').value=p&&p.codigo||'';
-  $('#categoria').value=p&&p.categoria||'';$('#local').value=p?p.local||'':(pastaAtual&&pastaAtual!==SEM?pastaAtual:'');
+  $('#categoria').value=p&&p.categoria||'';preencherLocal(p?p.local||'':(pastaAtual&&pastaAtual!==SEM?pastaAtual:''));
   $('#qtd').value=p?p.quantidade:'';
   $('#preco').value=p?Number(p.preco).toFixed(2).replace('.',','):'';
   $('#arq-camera').value='';$('#arq-galeria').value='';
@@ -316,7 +336,7 @@ $('#form-produto').addEventListener('submit',async e=>{
     for(const foto of fotosNovas){const blob=await reduzir(foto);const caminho=usuario.id+'/'+crypto.randomUUID()+'.jpg';const up=await db.storage.from('fotos').upload(caminho,blob,{contentType:'image/jpeg'});if(up.error)throw up.error;fotos.push(db.storage.from('fotos').getPublicUrl(caminho).data.publicUrl)}
     const foto_url=fotos.length===1?fotos[0]:fotos.length?JSON.stringify(fotos):null;
     const codigo=$('#codigo').value.trim()||null;
-    const dados={categoria:$('#categoria').value.trim()||null,local:$('#local').value.trim()||null,codigo,nome,quantidade,preco:Math.round(preco*100)/100,foto_url};
+    const dados={categoria:$('#categoria').value.trim()||null,local:$('#local').value||null,codigo,nome,quantidade,preco:Math.round(preco*100)/100,foto_url};
     const r=editando?await db.from('produtos').update(dados).eq('id',editando.id):await db.from('produtos').insert(dados);
     if(r.error)throw r.error;
     $('#dlg-produto').close();aviso('Produto salvo!');await carregar();
