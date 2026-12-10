@@ -101,6 +101,7 @@ select{font:inherit;width:100%;padding:12px;border:2px solid #eddcd3;border-radi
     <button type="button" id="btn-nome">✏️ Nome</button>
     <label style="margin:0;align-self:center">Cor <input type="color" id="cor" value="#e2563b" style="width:52px;height:46px;padding:4px;vertical-align:middle"></label>
   </div>
+  <div id="pastas" class="ferramentas" aria-label="Pastas"></div>
   <select id="ordem" aria-label="Ordem" style="margin-bottom:10px"><option value="tamanho">Tamanho: menor para maior</option><option value="nome">Nome: A a Z</option></select>
   <select id="filtro" aria-label="Categoria" style="margin-bottom:10px"></select>
   <div class="barra">
@@ -137,8 +138,9 @@ select{font:inherit;width:100%;padding:12px;border:2px solid #eddcd3;border-radi
     <label for="categoria">Categoria</label>
     <input id="categoria" list="categorias" maxlength="40" placeholder="Ex.: Potes">
     <datalist id="categorias"><option value="Potes"><option value="Garrafas"><option value="Cozinha"><option value="Infantil"></datalist>
-    <label for="local">Onde está guardado</label>
-    <input id="local" maxlength="60" placeholder="Ex.: Caixa 2">
+    <label for="local">Pasta / onde está guardado</label>
+    <datalist id="pastas-lista"></datalist>
+    <input id="local" list="pastas-lista" maxlength="60" placeholder="Ex.: Caixa 2">
     <label for="nome">Nome do produto</label>
     <input id="nome" maxlength="120" required placeholder="Ex.: Pote Redondo 500ml">
     <div class="linha">
@@ -237,6 +239,24 @@ function capacidade(nome){
   return ml?n:n*1000;
 }
 const porTamanho=(a,b)=>(capacidade(a.nome)-capacidade(b.nome))||a.nome.localeCompare(b.nome,'pt-BR');
+const SEM='__sem';let pastaAtual=null;
+function pastasCriadas(){try{return JSON.parse(localStorage.getItem('pastas')||'[]')}catch{return[]}}
+function desenharPastas(){
+  const nomes=[...new Set([...produtos.map(p=>p.local).filter(Boolean),...pastasCriadas()])].sort((a,b)=>a.localeCompare(b,'pt-BR',{numeric:true}));
+  if(pastaAtual&&pastaAtual!==SEM&&!nomes.includes(pastaAtual))pastaAtual=null;
+  const conta=fn=>produtos.filter(fn).length;
+  const bt=(rot,val)=>h('button',{type:'button',class:pastaAtual===val?'primario':'',onclick:()=>{pastaAtual=val;desenhar()}},rot);
+  $('#pastas').replaceChildren(bt('📂 Todas ('+produtos.length+')',null),
+    ...nomes.map(n=>bt('📁 '+n+' ('+conta(p=>p.local===n)+')',n)),
+    ...(conta(p=>!p.local)&&nomes.length?[bt('📄 Sem pasta ('+conta(p=>!p.local)+')',SEM)]:[]),
+    h('button',{type:'button',onclick:()=>{
+      const n=(prompt('Nome da nova pasta (ex.: Caixa 5):')||'').trim().slice(0,60);
+      if(!n)return;
+      const l=pastasCriadas();if(!l.includes(n)){l.push(n);try{localStorage.setItem('pastas',JSON.stringify(l))}catch{}}
+      pastaAtual=n;desenhar();
+    }},'➕ Nova pasta'));
+  $('#pastas-lista').replaceChildren(...nomes.map(n=>new Option(n)));
+}
 function desenhar(){
   const q=$('#busca').value.trim().toLowerCase();
   let total=0,pecas=0;
@@ -245,10 +265,11 @@ function desenhar(){
   $('#btn-olho').textContent=oculto?'👁️ Mostrar valores':'🙈 Ocultar valores';
   $('#resumo').textContent=produtos.length+(produtos.length===1?' produto · ':' produtos · ')+pecas+(pecas===1?' peça':' peças');
   const lista=$('#lista');lista.replaceChildren();
+  desenharPastas();
   const sel=$('#filtro'),escolhida=sel.value;
   sel.replaceChildren(new Option('Todas as categorias',''),...[...new Set(produtos.map(p=>p.categoria).filter(Boolean))].sort().map(c=>new Option(c,c)));
   sel.value=escolhida;if(sel.selectedIndex<0)sel.value='';
-  const vis=produtos.filter(p=>(!sel.value||p.categoria===sel.value)&&[p.nome,p.codigo,p.local].join(' ').toLowerCase().includes(q));
+  const vis=produtos.filter(p=>(pastaAtual===null||(pastaAtual===SEM?!p.local:p.local===pastaAtual))&&(!sel.value||p.categoria===sel.value)&&[p.nome,p.codigo,p.local].join(' ').toLowerCase().includes(q));
   if(!vis.length){lista.append(h('p',{class:'vazio'},produtos.length?'Nenhum produto encontrado.':'Nenhum produto ainda. Toque em “+ Novo produto” para começar.'));return}
   if($('#ordem').value==='tamanho')vis.sort(porTamanho);
   vis.forEach(p=>lista.append(cartao(p)));
@@ -264,7 +285,7 @@ function abrirProduto(p){
   $('#tit-produto').textContent=p?'Editar produto':'Novo produto';
   $('#nome').value=p?p.nome:'';
   $('#codigo').value=p&&p.codigo||'';
-  $('#categoria').value=p&&p.categoria||'';$('#local').value=p&&p.local||'';
+  $('#categoria').value=p&&p.categoria||'';$('#local').value=p?p.local||'':(pastaAtual&&pastaAtual!==SEM?pastaAtual:'');
   $('#qtd').value=p?p.quantidade:'';
   $('#preco').value=p?Number(p.preco).toFixed(2).replace('.',','):'';
   $('#arq-camera').value='';$('#arq-galeria').value='';
@@ -363,7 +384,7 @@ async function usarCodigo(codigo){
   if(busca.error)throw busca.error;
   const p=busca.data[0];
   const qtd=p?p.quantidade+1:1,nome=p?p.nome:'Produto '+codigo;
-  const r=p?await db.from('produtos').update({quantidade:qtd}).eq('id',p.id):await db.from('produtos').insert({codigo,nome,quantidade:1,preco:0});
+  const r=p?await db.from('produtos').update({quantidade:qtd}).eq('id',p.id):await db.from('produtos').insert({codigo,nome,quantidade:1,preco:0,local:pastaAtual&&pastaAtual!==SEM?pastaAtual:null});
   if(r.error)throw r.error;
   const msg='✅ '+nome+' · estoque: '+qtd;
   $('#scan-status').textContent=msg;aviso(msg);
